@@ -270,13 +270,7 @@ internal static class MessageParser
                 );
             }
 
-            // Same values as Deserialize<Dictionary<string, object>>: JSON null stays a null entry.
-            var dataDict = new Dictionary<string, object>();
-            foreach (var property in msgData.EnumerateObject())
-            {
-                dataDict[property.Name] =
-                    property.Value.ValueKind == JsonValueKind.Null ? null! : property.Value;
-            }
+            var dataDict = ReadDictionary(msgData);
             dataDict.Remove("subtype");
 
             return new SystemMessage
@@ -433,6 +427,18 @@ internal static class MessageParser
         return null;
     }
 
+    private static Dictionary<string, object> ReadDictionary(JsonElement element)
+    {
+        // Same values as Deserialize<Dictionary<string, object>>: JSON null stays a null entry.
+        var dataDict = new Dictionary<string, object>(element.GetPropertyCount());
+        foreach (var property in element.EnumerateObject())
+        {
+            dataDict[property.Name] =
+                property.Value.ValueKind == JsonValueKind.Null ? null! : property.Value;
+        }
+        return dataDict;
+    }
+
     private static Dictionary<string, object> GetRequiredDictionary(
         JsonElement element,
         string propertyName
@@ -440,6 +446,11 @@ internal static class MessageParser
     {
         if (element.TryGetProperty(propertyName, out var prop))
         {
+            if (prop.ValueKind == JsonValueKind.Object)
+            {
+                return ReadDictionary(prop);
+            }
+
             return JsonUtil.Deserialize<Dictionary<string, object>>(
                 prop,
                 JsonUtil.SNAKECASELOWER_OPTIONS
