@@ -92,6 +92,27 @@ public class StdoutLineParsingTests
     }
 
     [Fact]
+    public void ParseMessage_ToolInput_PreservesJsonValuesAndLastDuplicateKey()
+    {
+        const string line = """
+            {"type":"assistant","uuid":"a","session_id":"s","message":{"model":"m","content":[
+              {"type":"tool_use","id":"t","name":"Read","input":{
+                "path":"first","path":"last","Path":null,"options":{"lines":[1,2]}
+              }}
+            ]}}
+            """;
+
+        var message = Assert.IsType<AssistantMessage>(MessageParser.ParseMessage(line));
+        var input = Assert.IsType<ToolUseBlock>(Assert.Single(message.Content)).Input;
+
+        Assert.Equal(3, input.Count);
+        Assert.Equal("last", Assert.IsType<JsonElement>(input["path"]).GetString());
+        Assert.Null(input["Path"]);
+        var options = Assert.IsType<JsonElement>(input["options"]);
+        Assert.Equal(2, options.GetProperty("lines")[1].GetInt32());
+    }
+
+    [Fact]
     public void ParseMessage_ToolResultNullContent_IsNull()
     {
         // Arrange
